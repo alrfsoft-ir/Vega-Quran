@@ -1,0 +1,8 @@
+<resources>
+    <color name="background_gradient_start">#071321</color>
+    <color name="background_gradient_end">#0A1926</color>
+    <color name="fastlane_background">#102536</color>
+    <color name="search_opaque">#D8B36A</color>
+    <color name="selected_background">#D8B36A</color>
+    <color name="default_background">#101F30</color>
+</resources>

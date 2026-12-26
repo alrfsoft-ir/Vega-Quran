@@ -1,0 +1,20 @@
+<resources>
+    <style name="Theme.VegaQuran" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#D8B36A</item>
+        <item name="android:windowBackground">#071321</item>
+        <item name="android:statusBarColor">#071321</item>
+        <item name="android:navigationBarColor">#071321</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
+    <!-- Keep the legacy Leanback playback fragment correctly themed without making phones TV-only. -->
+    <style name="Theme.VegaLeanback" parent="@style/Theme.Leanback">
+        <item name="android:colorAccent">#D8B36A</item>
+        <item name="android:windowBackground">#071321</item>
+        <item name="android:statusBarColor">#071321</item>
+        <item name="android:navigationBarColor">#071321</item>
+    </style>
+</resources>
