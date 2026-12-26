@@ -1,7 +1,5 @@
 package com.vega.quran
 
-import android.animation.ArgbEvaluator
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Canvas
@@ -92,18 +90,17 @@ class VerseDetailActivity : FragmentActivity() {
 
     // ============== ظاهر ==============
     private var effectMode = 0
-    private val effectNames = listOf("Auto", "Fade", "Rise", "Slide", "Zoom", "Off")
+    private val effectNames = listOf("Auto", "Fade", "Rise", "Slide", "Zoom", "Off", "Bloom", "Flip")
     private var fontPaths = listOf<String>()      // فایل‌های فونت داخل assets ، و "" یعنی فونت سیستم
     private var fontIndex = 0
     private var textStyle = 0
     private var arabicFont: Typeface = Typeface.SERIF
     private var scheme = SmartColors.at(0)
-    private var colorAnimator: ValueAnimator? = null
 
     private lateinit var prefs: SharedPreferences
     private lateinit var rootView: FrameLayout
     private lateinit var verseView: SmartVerseView
-    private lateinit var patternView: PatternView
+    private lateinit var cosmicView: CosmicView
     private lateinit var btnPrev: Button
     private lateinit var btnPlayPause: Button
     private lateinit var btnNext: Button
@@ -284,14 +281,14 @@ class VerseDetailActivity : FragmentActivity() {
 
     private fun buildUI() {
         rootView = FrameLayout(this).apply {
-            setBackgroundColor(scheme.background)
+            setBackgroundColor(Color.BLACK)
             isFocusable = true
             isFocusableInTouchMode = true
         }
         window.setBackgroundDrawable(null)   // جلوگیری از رنگ‌آمیزی دوبارهٔ صفحه
 
-        patternView = PatternView(this)
-        rootView.addView(patternView, FrameLayout.LayoutParams(-1, -1))
+        cosmicView = CosmicView(this)
+        rootView.addView(cosmicView, FrameLayout.LayoutParams(-1, -1))
 
         verseView = SmartVerseView(this)
         verseView.setFonts(arabicFont, translationFont())
@@ -382,28 +379,24 @@ class VerseDetailActivity : FragmentActivity() {
     }
 
     /** هر ۱۰ آیه (و اول هر سوره) یک طرح تازه؛ با قفل، همان طرح می‌ماند */
-    private fun wantedDesign(): Int = if (designLocked) lockedDesign else
-        Math.floorMod((surahId * 100 + (verseNumber - 1) / 10) * 48271 + designOffset * 7919, 1_000_000)
+    private fun designFor(surah: Int, verse: Int): Int = if (designLocked) lockedDesign else
+        Math.floorMod((surah * 100 + (verse - 1) / 10) * 48271 + designOffset * 7919, 1_000_000)
 
     private fun refreshColor() {
-        val wanted = wantedDesign()
-        if (wanted == design) return
-        val animate = design >= 0
-        design = wanted
-        val from = scheme.background
-        scheme = SmartColors.at(design)
-        verseView.setColors(scheme)
-        patternView.show(design, scheme)
-        updateDesignButtons()
-        colorAnimator?.cancel()
-        if (!animate) { rootView.setBackgroundColor(scheme.background); return }
-        colorAnimator = ValueAnimator.ofObject(ArgbEvaluator(), from, scheme.background).apply {
-            duration = 300
-            addUpdateListener { rootView.setBackgroundColor(it.animatedValue as Int) }
-            start()
+        val wanted = designFor(surahId, verseNumber)
+        if (wanted != design) {
+            design = wanted
+            scheme = SmartColors.at(design)
+            verseView.setColors(scheme)
+            cosmicView.show(design)
+            updateDesignButtons()
         }
-        patternView.alpha = 0f
-        patternView.animate().alpha(1f).setDuration(500).start()
+        // طرح صفحهٔ بعد از قبل ساخته می‌شود
+        val nextBlock = (verseNumber - 1) / 10 * 10 + 11
+        cosmicView.prepare(
+            if (nextBlock <= totalVerses) designFor(surahId, nextBlock)
+            else designFor(if (surahId < 114) surahId + 1 else 1, 1)
+        )
     }
 
     private fun toggleLock() {
@@ -418,17 +411,20 @@ class VerseDetailActivity : FragmentActivity() {
     private fun playEffect() {
         val v = verseView
         v.animate().cancel()
-        v.alpha = 1f; v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f
-        val kind = if (effectMode == 0) (1..4).random() else effectMode
+        v.alpha = 1f; v.translationX = 0f; v.translationY = 0f; v.scaleX = 1f; v.scaleY = 1f; v.rotationX = 0f
+        val kind = if (effectMode == 0) intArrayOf(1, 2, 3, 4, 6, 7).random() else effectMode
         if (kind == 5) return
         v.alpha = 0f
         when (kind) {
-            2 -> v.translationY = dp(24).toFloat()
-            3 -> v.translationX = dp(40).toFloat()
-            4 -> { v.scaleX = 0.96f; v.scaleY = 0.96f }
+            2 -> v.translationY = dp(36).toFloat()
+            3 -> v.translationX = dp(60).toFloat()
+            4 -> { v.scaleX = 0.9f; v.scaleY = 0.9f }
+            6 -> { v.scaleX = 1.12f; v.scaleY = 1.12f }
+            7 -> { v.cameraDistance = 8000 * resources.displayMetrics.density; v.rotationX = 35f }
         }
-        v.animate().alpha(1f).translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
-            .setDuration(260).withLayer().start()
+        v.animate().alpha(1f).translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).rotationX(0f)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(2f))
+            .setDuration(480).withLayer().start()
     }
 
     private fun setControlsVisibility(visible: Boolean) {
@@ -907,6 +903,7 @@ class VerseDetailActivity : FragmentActivity() {
         translationExecutor.shutdownNow()
         serverWaitExecutor.shutdownNow()
         mainHandler.removeCallbacksAndMessages(null)
+        cosmicView.release()
         stopAudio(showControls = false)
         AudioEngine.stop()
         try { HistoryActivity.addRecord(this, surahId, surahName, verseNumber, totalVerses) } catch (_: Exception) {}
